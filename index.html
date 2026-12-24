@@ -33,11 +33,11 @@
                 </div>
             </div>
             <div class="flex items-center space-x-2">
-                <button onclick="toggleApiModal()" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded-lg transition flex items-center gap-2">
+                <button type="button" onclick="toggleApiModal()" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded-lg transition flex items-center gap-2">
                     <i class="fa-solid fa-key text-amber-400"></i>
                     <span id="apiStatusText">Tetapan API Key</span>
                 </button>
-                <button onclick="exportToCSV()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-2 rounded-lg transition flex items-center gap-2 font-medium">
+                <button type="button" onclick="exportToCSV()" class="text-xs bg-emerald-600 hover:bg-emerald-500 px-3 py-2 rounded-lg transition flex items-center gap-2 font-medium">
                     <i class="fa-solid fa-file-csv"></i> Eksport CSV
                 </button>
             </div>
@@ -101,7 +101,7 @@
                         <textarea id="studentAnswer" rows="4" class="w-full text-sm border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Tampal jawapan pelajar di sini..."></textarea>
                     </div>
 
-                    <button id="markBtn" onclick="evaluateAnswer()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow transition flex justify-center items-center gap-2">
+                    <button id="markBtn" type="button" onclick="evaluateAnswer()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow transition flex justify-center items-center gap-2">
                         <i class="fa-solid fa-wand-magic-sparkles"></i> Nilai Dengan AI
                     </button>
                     <p id="errorBox" class="text-xs text-red-600 hidden bg-red-50 p-2.5 rounded-lg border border-red-200"></p>
@@ -153,7 +153,7 @@
                     <h2 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
                         <i class="fa-solid fa-clock-rotate-left text-slate-500"></i> Rekod Penandaan (<span id="recordCount">0</span>)
                     </h2>
-                    <button onclick="clearHistory()" class="text-xs text-red-600 hover:underline">Kosongkan Rekod</button>
+                    <button type="button" onclick="clearHistory()" class="text-xs text-red-600 hover:underline">Kosongkan Rekod</button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
@@ -177,31 +177,51 @@
     </main>
 
     <!-- API Key Modal -->
-    <div id="apiModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div id="apiModal" style="display: none;" onclick="if(event.target===this)toggleApiModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm items-center justify-center z-50 p-4">
         <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
             <div class="flex justify-between items-center mb-4">
                 <h3 class="text-base font-bold text-slate-900">Tetapan Gemini API Key</h3>
-                <button onclick="toggleApiModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" onclick="toggleApiModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <p class="text-xs text-slate-600 mb-3">
                 API Key anda disimpan secara eksklusif di dalam pelayar (<code>localStorage</code>) dan tidak pernah dihantar ke mana-mana pelayan pihak ketiga selain terus ke Google Gemini API.
             </p>
             <input type="password" id="apiKeyInput" placeholder="Masukkan Gemini API Key (AIzaSy...)" class="w-full text-sm border border-slate-300 rounded-lg p-2.5 mb-4 focus:ring-2 focus:ring-blue-500 outline-none">
             <div class="flex justify-end gap-2">
-                <button onclick="toggleApiModal()" class="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
-                <button onclick="saveApiKey()" class="px-4 py-2 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Simpan Kunci</button>
+                <button type="button" onclick="toggleApiModal()" class="px-4 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+                <button type="button" onclick="saveApiKey()" class="px-4 py-2 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Simpan Kunci</button>
             </div>
         </div>
     </div>
 
     <script>
         const STORAGE_KEY = 'cognitiveMarkingRecords';
-        let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const API_KEY_STORAGE = 'geminiApiKey';
 
-        window.onload = () => {
+        function safeStorageGet(key) {
+            try { return localStorage.getItem(key); } catch (_) { return null; }
+        }
+
+        function safeStorageSet(key, val) {
+            try { localStorage.setItem(key, val); } catch (_) {}
+        }
+
+        function safeStorageRemove(key) {
+            try { localStorage.removeItem(key); } catch (_) {}
+        }
+
+        let records = [];
+        try {
+            records = JSON.parse(safeStorageGet(STORAGE_KEY) || '[]');
+            if (!Array.isArray(records)) records = [];
+        } catch (_) {
+            records = [];
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
             updateApiStatus();
             renderHistory();
-        };
+        });
 
         function escapeHTML(str = '') {
             return String(str)
@@ -214,25 +234,29 @@
 
         function toggleApiModal() {
             const modal = document.getElementById('apiModal');
-            modal.classList.toggle('hidden');
-            if (!modal.classList.contains('hidden')) {
-                document.getElementById('apiKeyInput').value = localStorage.getItem('geminiApiKey') || '';
+            if (!modal) return;
+            const isOpen = modal.style.display === 'flex';
+            if (!isOpen) {
+                document.getElementById('apiKeyInput').value = safeStorageGet(API_KEY_STORAGE) || '';
+                modal.style.display = 'flex';
+            } else {
+                modal.style.display = 'none';
             }
         }
 
         function saveApiKey() {
             const key = document.getElementById('apiKeyInput').value.trim();
             if (key) {
-                localStorage.setItem('geminiApiKey', key);
+                safeStorageSet(API_KEY_STORAGE, key);
             } else {
-                localStorage.removeItem('geminiApiKey');
+                safeStorageRemove(API_KEY_STORAGE);
             }
             updateApiStatus();
             toggleApiModal();
         }
 
         function updateApiStatus() {
-            const hasKey = !!localStorage.getItem('geminiApiKey');
+            const hasKey = !!safeStorageGet(API_KEY_STORAGE);
             document.getElementById('apiStatusText').textContent = hasKey ? 'API Key Aktif' : 'Tetapan API Key';
         }
 
@@ -248,7 +272,7 @@
 
         async function evaluateAnswer() {
             hideError();
-            const apiKey = localStorage.getItem('geminiApiKey');
+            const apiKey = safeStorageGet(API_KEY_STORAGE);
             if (!apiKey) {
                 showError('Sila masukkan Gemini API Key anda terlebih dahulu melalui butang di penjuru kanan atas.');
                 toggleApiModal();
@@ -322,7 +346,7 @@ Kembalikan HANYA format JSON yang sah tanpa blok markdown tambahan, mengikut str
                     weaknesses: result.weaknesses || '',
                     justification: result.justification || ''
                 });
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                safeStorageSet(STORAGE_KEY, JSON.stringify(records));
                 renderHistory();
             } catch (err) {
                 showError('Ralat penilaian: ' + err.message);
@@ -347,19 +371,4 @@ Kembalikan HANYA format JSON yang sah tanpa blok markdown tambahan, mengikut str
             document.getElementById('recordCount').textContent = records.length;
 
             if (records.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Belum ada rekod penandaan.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = records.map(r => `
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="py-2.5 px-4 font-medium text-slate-900">${escapeHTML(r.studentId)}</td>
-                    <td class="py-2.5 px-4"><span class="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px]">${escapeHTML(r.bloomAchieved)}</span></td>
-                    <td class="py-2.5 px-4 text-center font-bold text-blue-700">${escapeHTML(r.score)}/${escapeHTML(r.maxMarks)}</td>
-                    <td class="py-2.5 px-4 text-slate-600 max-w-xs truncate" title="${escapeHTML(r.justification)}">${escapeHTML(r.justification)}</td>
-                </tr>
-            `).join('');
-        }
-
-        function clearHistory() {
-            if (confirm('Padam semua rekod penandaan dari
+                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Belum ada rekod penandaan.</td></t
