@@ -197,23 +197,36 @@
     <script>
         const STORAGE_KEY = 'cognitiveMarkingRecords';
         const API_KEY_STORAGE = 'geminiApiKey';
+        let memoryFallback = {};
 
         function safeStorageGet(key) {
-            try { return localStorage.getItem(key); } catch (_) { return null; }
+            try {
+                return window.localStorage.getItem(key);
+            } catch (_) {
+                return Object.prototype.hasOwnProperty.call(memoryFallback, key) ? memoryFallback[key] : null;
+            }
         }
 
         function safeStorageSet(key, val) {
-            try { localStorage.setItem(key, val); } catch (_) {}
+            try {
+                window.localStorage.setItem(key, val);
+            } catch (_) {
+                memoryFallback[key] = val;
+            }
         }
 
         function safeStorageRemove(key) {
-            try { localStorage.removeItem(key); } catch (_) {}
+            try {
+                window.localStorage.removeItem(key);
+            } catch (_) {
+                delete memoryFallback[key];
+            }
         }
 
         let records = [];
         try {
-            records = JSON.parse(safeStorageGet(STORAGE_KEY) || '[]');
-            if (!Array.isArray(records)) records = [];
+            const parsed = JSON.parse(safeStorageGet(STORAGE_KEY) || '[]');
+            records = Array.isArray(parsed) ? parsed : [];
         } catch (_) {
             records = [];
         }
@@ -221,6 +234,13 @@
         window.addEventListener('DOMContentLoaded', () => {
             updateApiStatus();
             renderHistory();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('apiModal');
+                if (modal && modal.style.display === 'flex') toggleApiModal();
+            }
         });
 
         function escapeHTML(str = '') {
@@ -234,18 +254,21 @@
 
         function toggleApiModal() {
             const modal = document.getElementById('apiModal');
-            if (!modal) return;
+            const input = document.getElementById('apiKeyInput');
+            if (!modal || !input) return;
             const isOpen = modal.style.display === 'flex';
             if (!isOpen) {
-                document.getElementById('apiKeyInput').value = safeStorageGet(API_KEY_STORAGE) || '';
+                input.value = safeStorageGet(API_KEY_STORAGE) || '';
                 modal.style.display = 'flex';
+                setTimeout(() => input.focus(), 10);
             } else {
                 modal.style.display = 'none';
             }
         }
 
         function saveApiKey() {
-            const key = document.getElementById('apiKeyInput').value.trim();
+            const input = document.getElementById('apiKeyInput');
+            const key = (input ? input.value : '').trim();
             if (key) {
                 safeStorageSet(API_KEY_STORAGE, key);
             } else {
@@ -359,16 +382,4 @@ Kembalikan HANYA format JSON yang sah tanpa blok markdown tambahan, mengikut str
         function displayResult(studentId, maxMarks, res) {
             document.getElementById('resultCard').classList.remove('hidden');
             document.getElementById('resStudent').textContent = studentId;
-            document.getElementById('resScore').textContent = `${res.score ?? 0}/${maxMarks}`;
-            document.getElementById('resBadge').textContent = res.cognitive_level_achieved || '-';
-            document.getElementById('resStrengths').textContent = res.strengths || '-';
-            document.getElementById('resWeaknesses').textContent = res.weaknesses || '-';
-            document.getElementById('resFeedback').textContent = res.justification || '-';
-        }
-
-        function renderHistory() {
-            const tbody = document.getElementById('historyBody');
-            document.getElementById('recordCount').textContent = records.length;
-
-            if (records.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Belum ada rekod penandaan.</td></t
+            document.getElementById('resScore').t
